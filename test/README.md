@@ -22,13 +22,19 @@ python3 test/kernel_upgrade_solver.py
 ```
 
 Run as an ordinary user; no sudo, node access, package installation, or reboot
-is needed. The test extracts only the system upgrade argv from `build_sdcard.sh`,
-`blitz.release.sh`, and `_bootstrap.sh`; it never executes those scripts. Real
+is needed. The solver tests extract only the system upgrade argv from
+`build_sdcard.sh`, `blitz.release.sh`, and `_bootstrap.sh`; they never execute
+those scripts. Real
 APT reads a temporary file-only repository and isolated package status/config,
 then runs `--simulate`. Tests cover the old command holding a new kernel ABI
 dependency back, the production command accepting it, conflicts without removals,
-and explicit package holds. The fixture packages are synthetic and do not
+explicit package holds, and an already broken package during the image build. The
+fixture packages are synthetic and do not
 represent a published kernel or establish that any vulnerability is fixed.
+
+A separate Bats case runs only the Pi 5 firmware block of `_bootstrap.sh` with
+stubbed APT and EEPROM commands. It fails each step in turn and checks that later
+steps are skipped and that a reboot is requested only when all steps succeed.
 
 The release command's source-list override is superseded by the local fixture;
 repository selection, availability of vendor fixes, maintainer scripts, booting,

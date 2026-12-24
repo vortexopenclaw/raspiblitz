@@ -31,12 +31,15 @@
 }
 
 @test "Pi firmware preparation stops on failure and requests a reboot only on success" {
-  local step="$BATS_TEST_TMPDIR/firmware"
+  # Bats 1.2.1 on Ubuntu 22.04 does not provide BATS_TEST_TMPDIR.
+  local tmp step
+  tmp=$(mktemp -d)
+  step="$tmp/firmware"
   sed -n '/RaspberryPi 5 detected with old firmware/,/^  else$/p' \
     "$BATS_TEST_DIRNAME/../home.admin/_bootstrap.sh" | sed '$d' > "$step"
   grep -q 'systemInitReboot=1' "$step"
 
-  cat > "$BATS_TEST_TMPDIR/check" <<'SH'
+  cat > "$tmp/check" <<'SH'
 stage() {
   printf '%s\n' "$1" >> "$events"
   [ "$1" != "$fail" ]
@@ -58,7 +61,7 @@ echo "$systemInitReboot"
 SH
   local stage_name
   for stage_name in update upgrade install eeprom ok; do
-    run env fail="$stage_name" events="$step.$stage_name" bash "$BATS_TEST_TMPDIR/check" "$step"
+    run env fail="$stage_name" events="$step.$stage_name" bash "$tmp/check" "$step"
     [ "$status" -eq 0 ]
     if [ "$stage_name" = ok ]; then
       [ "$output" = 1 ]
@@ -68,4 +71,5 @@ SH
       [ "$(tail -n1 "$step.$stage_name")" = "$stage_name" ]
     fi
   done
+  rm -rf "$tmp"
 }
