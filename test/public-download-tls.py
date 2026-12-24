@@ -134,6 +134,56 @@ downloadDir={shlex.quote(str(self.directory))}
                 self.assertEqual(len(commands), 1)
                 self.check_download(commands[0], self.directory / 'pgp_keys.asc')
 
+    def test_menu_keeps_loop_when_lnd_update_fails(self):
+        # Run the real menu handler. Its verified update performs the real
+        # signer-key download; every other command only records that it ran.
+        menu = (ROOT / 'home.admin/99updateMenu.sh').read_text()
+        handler = menu[menu.index('\nlnd()\n'):menu.index('\ncl()\n')]
+        self.assertEqual(handler.count('/dev/tty'), 1)
+        handler = handler.replace('/dev/tty', '/dev/null')
+        update = (SCRIPTS / 'lnd.update.sh').read_text()
+        commands = [line.strip() for line in update.splitlines()
+                    if 'sudo -u admin wget' in line and 'pgp_keys.asc' in line]
+        self.assertEqual(len(commands), 1)
+        log = self.directory / 'menu.log'
+        for loop in ['on', 'off']:
+            for case, url, trusted, success in self.download_cases():
+                with self.subTest(loop=loop, case=case):
+                    self.scenarios.append(('menu', loop, case))
+                    log.unlink(missing_ok=True)
+                    code = f'''loop={loop}
+record() {{ echo "$*" >> {shlex.quote(str(log))}; }}
+clear() {{ :; }}
+sleep() {{ :; }}
+whiptail() {{
+  case "$*" in
+    *--menu*) echo VERIFIED >&2 ;;
+    *--msgbox*) record "$4" ;;
+    *--yesno*) return 1 ;; # "Update", then "Skip Reboot"
+  esac
+}}
+sudo() {{
+  if [ "$1" = -u ]; then shift 2; fi
+  case "$*" in
+    "/home/admin/config.scripts/lnd.update.sh info")
+      echo "lndUpdateInstalled=0; lndUpdateVersion=test; lndLatestVersion=test" ;;
+    "/home/admin/config.scripts/lnd.update.sh verified")
+      ( {commands[0]}
+        record updated ) ;;
+    "/home/admin/config.scripts/bonus.loop.sh off") record loop-off ;;
+    "systemctl start lnd") record lnd-start ;;
+    wget\\ *) "$@" ;;
+    *) record "unexpected: $*"; return 99 ;;
+  esac
+}}
+''' + handler + '\nlnd\n'
+                    result = self.run_shell(code, trusted=trusted, url=url)
+                    if success:
+                        expected = ['updated'] + ['loop-off'] * (loop == 'on') + ['lnd-start']
+                    else:
+                        expected = ['LND update failed']
+                    self.assertEqual(log.read_text().splitlines(), expected, result.stderr)
+
     def test_sphinx_all_modes(self):
         text = (SCRIPTS / 'bonus.sphinxrelay.sh').read_text()
         block = text[text.index('  connectionTest="n/a"'):text.index('  # check if already an app')]

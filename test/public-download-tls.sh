@@ -4,6 +4,7 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 scripts=(
+  home.admin/99updateMenu.sh
   home.admin/config.scripts/lnd.install.sh
   home.admin/config.scripts/lnd.update.sh
   home.admin/config.scripts/bonus.pool.sh
