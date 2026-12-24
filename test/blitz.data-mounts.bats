@@ -1,9 +1,9 @@
 #!/usr/bin/env bats
 
-# Run only in a disposable Linux container with CAP_SYS_ADMIN, never on a node.
+# Run only in a container inside a disposable VM, see test/README.md. Never on a node.
 setup() {
   if [ "${BLITZ_DISPOSABLE_MOUNT_TEST:-}" != "1" ]; then
-    skip "requires BLITZ_DISPOSABLE_MOUNT_TEST=1 in a disposable privileged container"
+    skip "requires BLITZ_DISPOSABLE_MOUNT_TEST=1 in a disposable VM, see test/README.md"
   fi
 }
 
